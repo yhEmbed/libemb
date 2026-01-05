@@ -1,9 +1,3 @@
-/*
- * libemb - Embedded Library
- * (C) 2025 yh.jia <cdend99@uni-trend.com.cn>
- * Linux UART Implementation
- */
-
  #include "hal/uart.h"
  #include "utils/logger.h"
  
