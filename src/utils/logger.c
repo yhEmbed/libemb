@@ -1,9 +1,3 @@
-/*
- * libemb - Embedded Library
- * (C) 2025 yh.jia <cdend99@uni-trend.com.cn>
- * Optimized Logger Implementation
- */
-
  #include "utils/logger.h"
 
  #include <stdio.h>
