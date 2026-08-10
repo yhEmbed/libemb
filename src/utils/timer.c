@@ -8,6 +8,9 @@
 #include <string.h>
 #include <sched.h>
 #include <time.h>
+#include "utils/logger.h"
+
+#define LOG_TAG "TIMER"
 
 // 线程安全的初始化标志
 static pthread_once_t init_once = PTHREAD_ONCE_INIT;
@@ -125,15 +128,15 @@ static void init_time_module(void) {
     struct timespec ts;
     if (clock_getres(CLOCK_MONOTONIC, &ts) == 0) {
         get_time_func = get_time_highres;
-        printf("[Timer] Using CLOCK_MONOTONIC (high resolution)\n");
-        printf("[Timer] Clock resolution: %ld ns\n", ts.tv_nsec);
+        LOG_INFO(LOG_TAG, "Using CLOCK_MONOTONIC (high resolution)");
+        LOG_INFO(LOG_TAG, "Clock resolution: %ld ns", ts.tv_nsec);
     } else {
         get_time_func = get_time_compatible;
-        printf("[Timer] Using gettimeofday\n");
+        LOG_INFO(LOG_TAG, "Using gettimeofday");
     }
 #else
     get_time_func = get_time_compatible;
-    printf("[Timer] Using gettimeofday\n");
+    LOG_INFO(LOG_TAG, "Using gettimeofday");
 #endif
     
     // 记录程序启动时间作为相对时间的基准

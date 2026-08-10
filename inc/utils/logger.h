@@ -75,6 +75,14 @@
  void emb_logger_destroy(void); 
  
  /*!
+    \brief 获取日志系统初始化状态
+    \param[in]  none
+    \param[out] none
+    \retval     初始化返回true，未初始化返回false
+ */
+ int emb_logger_get_init_status(void);
+ 
+ /*!
     \brief 设置日志级别
     \param[in]  level: 日志级别
     \param[out] none

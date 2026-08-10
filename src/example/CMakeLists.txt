@@ -10,21 +10,26 @@ set(EMB_INCLUDE_DIRS
     ${CMAKE_SOURCE_DIR}/../inc/hal
 )
 
-# set(EXAMPLES_OUTPUT_DIR ${CMAKE_BINARY_DIR}/../bin/examples)
+set(EXAMPLES_OUTPUT_DIR ${CMAKE_BINARY_DIR}/../bin/examples)
 set(EXAMPLES_OUTPUT_DIR ${CMAKE_BINARY_DIR})
 
 set(EMB_EXAMPLES
     logger_example
     uart_example
     timer_example
+    gpio_example
+    queue_example
+    iic_example
 )
 
 set(EMB_EXAMPLE_SOURCES
     logger_example:utils/logger_example.c
     uart_example:hal/uart_example.c
     timer_example:utils/timer_example.c
+    gpio_example:hal/gpio_example.c
+    queue_example:utils/queue_example.c
+    iic_example:hal/iic_example.c
 )
-
 foreach(example_entry ${EMB_EXAMPLE_SOURCES})
     string(REPLACE ":" ";" entry_parts ${example_entry})
     list(GET entry_parts 0 example_name)
@@ -39,7 +44,11 @@ foreach(example_entry ${EMB_EXAMPLE_SOURCES})
     
     target_include_directories(${example_name} PRIVATE ${EMB_INCLUDE_DIRS})
     
+    # 链接emb库和gpiod库（如果找到）
     target_link_libraries(${example_name} PRIVATE emb)
+    if(GPIOD_LIBRARY)
+        target_link_libraries(${example_name} PRIVATE ${GPIOD_LIBRARY})
+    endif()
     
     set_target_properties(${example_name} PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${EXAMPLES_OUTPUT_DIR}

@@ -164,6 +164,11 @@ static void _rotate_if_needed(void);
      logger_state.initialized = false;
  }
  
+ int emb_logger_get_init_status(void)
+ {
+     return logger_state.initialized;
+ }
+ 
  void emb_logger_set_level(emb_log_level_t level)
  {
      if (level >= LOG_LEVEL_DEBUG && level <= LOG_LEVEL_NONE) {
