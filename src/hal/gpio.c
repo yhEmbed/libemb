@@ -97,11 +97,6 @@ emb_gpio_handle_t *emb_gpio_open(uint32_t gpio_num, const emb_gpio_config_t *con
     emb_gpio_handle_t *handle;
     int ret = 0;
     
-    if (gpio_num >= UINT_MAX) {
-        LOG_ERROR(GPIO_LOG_TAG, "Invalid GPIO number");
-        return NULL;
-    }
-    
     /* 分配句柄内存 */
     handle = (emb_gpio_handle_t *)malloc(sizeof(emb_gpio_handle_t));
     if (!handle) {
@@ -614,24 +609,20 @@ static int _gpio_legacy_open(emb_gpio_handle_t *handle)
         /* 导出GPIO */
         fd = open(export_path, O_WRONLY);
         if (fd < 0) {
-            if (errno == EBUSY) {
-                LOG_WARN(GPIO_LOG_TAG, "GPIO %u already exported", handle->gpio_num);
-            } else {
-                LOG_ERROR(GPIO_LOG_TAG, "Failed to open export file: %s", strerror(errno));
-                handle->last_error = errno;
-                return -1;
-            }
-        } else {
-            char buf[16];
-            snprintf(buf, sizeof(buf), "%u", handle->gpio_num);
-            if (write(fd, buf, strlen(buf)) < 0) {
-                LOG_ERROR(GPIO_LOG_TAG, "Failed to export GPIO %u: %s", handle->gpio_num, strerror(errno));
-                handle->last_error = errno;
-                close(fd);
-                return -1;
-            }
-            close(fd);
+            LOG_ERROR(GPIO_LOG_TAG, "Failed to open export file: %s (errno=%d)", strerror(errno), errno);
+            handle->last_error = errno;
+            return -1;
         }
+
+        char buf[16];
+        snprintf(buf, sizeof(buf), "%u", handle->gpio_num);
+        if (write(fd, buf, strlen(buf)) < 0) {
+            LOG_ERROR(GPIO_LOG_TAG, "Failed to export GPIO %u: %s", handle->gpio_num, strerror(errno));
+            handle->last_error = errno;
+            close(fd);
+            return -1;
+        }
+        close(fd);
     }
     
     /* 设置方向 */
@@ -676,6 +667,16 @@ static int _gpio_legacy_open(emb_gpio_handle_t *handle)
             close(fd);
         }
         return -1;
+    }
+    
+    /* 如果是输出方向，设置初始值 */
+    if (handle->config.direction == EMB_GPIO_DIR_OUTPUT_HIGH || 
+        handle->config.direction == EMB_GPIO_DIR_OUTPUT_LOW) {
+        emb_gpio_value_t value = (handle->config.direction == EMB_GPIO_DIR_OUTPUT_HIGH) 
+                                 ? EMB_GPIO_VALUE_HIGH : EMB_GPIO_VALUE_LOW;
+        if (_gpio_legacy_set_value(handle, value) < 0) {
+            LOG_WARN(GPIO_LOG_TAG, "Failed to set initial value for GPIO %u", handle->gpio_num);
+        }
     }
     
     return 0;
@@ -723,14 +724,6 @@ static int _gpio_legacy_set_direction(emb_gpio_handle_t *handle, emb_gpio_direct
         handle->last_error = errno;
         close(fd);
         return -1;
-    }
-    
-    /* 如果是输出方向且需要设置初始值 */
-    if (direction == EMB_GPIO_DIR_OUTPUT_HIGH || direction == EMB_GPIO_DIR_OUTPUT_LOW) {
-        emb_gpio_value_t value = (direction == EMB_GPIO_DIR_OUTPUT_HIGH) ? EMB_GPIO_VALUE_HIGH : EMB_GPIO_VALUE_LOW;
-        if (_gpio_legacy_set_value(handle, value) < 0) {
-            LOG_WARN(GPIO_LOG_TAG, "Failed to set initial value for GPIO %u", handle->gpio_num);
-        }
     }
     
     close(fd);

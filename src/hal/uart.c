@@ -26,11 +26,6 @@
  } emb_uart_handle_t;
  
  /* 内部函数声明 */
- static int _set_baud_rate(int fd, emb_uart_baud_t baud_rate);
- static int _set_data_bits(int fd, emb_uart_data_bits_t data_bits);
- static int _set_stop_bits(int fd, emb_uart_stop_bits_t stop_bits);
- static int _set_parity(int fd, emb_uart_parity_t parity);
- static int _set_flow_control(int fd, emb_uart_flow_t flow_control);
  static int _apply_config(int fd, const emb_uart_config_t *config);
  static int _wait_for_data(int fd, int timeout_ms);
  
@@ -479,9 +474,14 @@ int emb_uart_read_nonblock(emb_uart_handle_t *handle, uint8_t *buffer, size_t si
                  }
                  
                  usleep(10000);  /* 等待10ms */
-             } else {
+             } else if (timeout_ms < 0) {
                  /* 无限等待 */
                  usleep(10000);
+             } else {
+                 /* timeout_ms == 0，立即返回 */
+                 LOG_WARN(UART_LOG_TAG, "Drain not ready");
+                 handle->last_error = EAGAIN;
+                 return -1;
              }
          } else {
              /* 其他错误 */

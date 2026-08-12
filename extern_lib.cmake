@@ -8,6 +8,6 @@ set(CMAKE_CXX_COMPILER ${TOOLCHAIN_PATH}/arm-rockchip830-linux-uclibcgnueabihf-g
 
 set(CMAKE_PREFIX_PATH 
     ${CMAKE_PREFIX_PATH}
-    /home/jyh/works/linux/004_camper/learn/HT20250328UESTC/5.work/nearlink/rv1106_comm_stick/sysdrv/source/buildroot/buildroot-2023.02.6/output/staging/usr
+    /home/jyh/works/linux/301_luckfox_RV1103_1106/5.work/luckfox-pico-link/sysdrv/source/buildroot/buildroot-2023.02.6/output/target/usr
 )
 

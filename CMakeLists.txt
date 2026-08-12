@@ -1,12 +1,12 @@
-cmake_minimum_required(VERSION 3.1.0)
+cmake_minimum_required(VERSION 3.5...4.0)
 
-# include(extern_lib.cmake)
-include(extern_lib_v851s.cmake)
+include(extern_lib.cmake)
+# include(extern_lib_v851s.cmake)
 
 set(CMAKE_C_COMPILER_WORKS TRUE CACHE INTERNAL "")
 set(CMAKE_CXX_COMPILER_WORKS TRUE CACHE INTERNAL "")
 
-project(libemb VERSION 1.0.1 LANGUAGES C)
+project(libemb VERSION 1.0.2 LANGUAGES C)
 
 add_definitions(-DHAVE_CLOCK_GETTIME=1)
 

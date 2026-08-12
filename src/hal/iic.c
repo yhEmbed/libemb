@@ -348,7 +348,10 @@ static int _iic_set_mode(int fd, emb_iic_mode_t mode)
 {
     unsigned long funcs;
 
-    (void)mode;
+    if (mode != EMB_IIC_MODE_STANDARD) {
+        LOG_ERROR(IIC_LOG_TAG, "Unsupported I2C mode: %d", mode);
+        return -1;
+    }
 
     if (ioctl(fd, I2C_FUNCS, &funcs) < 0) {
         LOG_ERROR(IIC_LOG_TAG, "Failed to get I2C funcs: %s", strerror(errno));
@@ -365,29 +368,18 @@ static int _iic_set_mode(int fd, emb_iic_mode_t mode)
 
 static int _iic_set_slave_addr(int fd, uint16_t addr, bool ten_bit)
 {
+    if (ten_bit) {
+        /* 设置10位地址模式 */
+        if (ioctl(fd, I2C_TENBIT, 1) < 0) {
+            LOG_ERROR(IIC_LOG_TAG, "Failed to enable 10-bit addressing: %s", strerror(errno));
+            return -1;
+        }
+    }
+    
     if (ioctl(fd, I2C_SLAVE, addr) < 0) {
         LOG_ERROR(IIC_LOG_TAG, "Failed to set slave address 0x%02X: %s", 
                   addr, strerror(errno));
         return -1;
-    }
-    
-    return 0;
-}
-
-static int _iic_wait_for_ready(int fd, int timeout_ms)
-{
-    struct pollfd pfd;
-    int ret;
-    
-    pfd.fd = fd;
-    pfd.events = POLLOUT;
-    
-    ret = poll(&pfd, 1, timeout_ms);
-    
-    if (ret < 0) {
-        return -1;
-    } else if (ret == 0) {
-        return -2;
     }
     
     return 0;

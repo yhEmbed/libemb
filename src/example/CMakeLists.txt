@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.1.0)
+cmake_minimum_required(VERSION 3.5...4.0)
 project(emb_examples LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)

@@ -25,6 +25,9 @@ static uint64_t base_time_us = 0;
 typedef uint64_t (*time_func_t)(void);
 static time_func_t get_time_func = NULL;
 
+/* 前置声明 */
+static inline void ensure_initialized(void);
+
 /**
  * @brief 使用clock_gettime获取高精度时间（微秒）
  */
@@ -54,6 +57,7 @@ static uint64_t get_time_compatible(void) {
  * @brief 高精度忙等待循环
  */
 static void highres_busy_wait(uint64_t us) {
+    ensure_initialized();
     uint64_t start = get_time_func();
     uint64_t target = start + us;
     
@@ -175,6 +179,7 @@ void emb_delay_us(uint64_t us) {
 
 void emb_delay_ms(uint64_t ms) {
     if (ms == 0) return;
+    ensure_initialized();
     
     // 对于毫秒级延迟，使用混合策略
     if (ms < 10) {
@@ -205,6 +210,7 @@ void emb_delay_ms(uint64_t ms) {
 
 void emb_delay_s(uint64_t s) {
     if (s == 0) return;
+    ensure_initialized();
     
     uint64_t us_total = s * 1000000ULL;
     uint64_t start = get_time_func();

@@ -89,10 +89,14 @@ void emb_queue_destroy(emb_queue_t *queue_handle)
         return;
     }
     
-    pthread_mutex_lock(&queue->mutex);
+    if (queue->config.thread_safe) {
+        pthread_mutex_lock(&queue->mutex);
+    }
     
     if (queue->destroyed) {
-        pthread_mutex_unlock(&queue->mutex);
+        if (queue->config.thread_safe) {
+            pthread_mutex_unlock(&queue->mutex);
+        }
         return;
     }
     
@@ -100,7 +104,9 @@ void emb_queue_destroy(emb_queue_t *queue_handle)
     
     emb_queue_clear_internal(queue, true);
     
-    pthread_mutex_unlock(&queue->mutex);
+    if (queue->config.thread_safe) {
+        pthread_mutex_unlock(&queue->mutex);
+    }
     
     if (queue->config.thread_safe) {
         pthread_cond_destroy(&queue->cond_not_empty);
@@ -181,12 +187,12 @@ emb_queue_result_t emb_queue_push_priority(emb_queue_t *queue_handle, void *data
                 queue->tail = item;
             }
         } else {
-            if (queue->tail) {
-                queue->tail->next = item;
-            } else {
-                queue->head = item;
+            /* insert_pos为NULL意味着新元素优先级高于所有已有元素（或队列为空），插入头部 */
+            item->next = queue->head;
+            queue->head = item;
+            if (!queue->tail) {
+                queue->tail = item;
             }
-            queue->tail = item;
         }
     } else {
         if (queue->tail) {
@@ -239,6 +245,11 @@ emb_queue_result_t emb_queue_pop(emb_queue_t *queue_handle, void **data,
             if (queue->config.thread_safe) {
                 pthread_mutex_unlock(&queue->mutex);
             }
+            return EMB_QUEUE_EMPTY;
+        }
+        
+        /* 非线程安全模式下无法等待，直接返回空 */
+        if (!queue->config.thread_safe) {
             return EMB_QUEUE_EMPTY;
         }
         

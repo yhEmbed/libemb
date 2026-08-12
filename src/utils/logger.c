@@ -58,6 +58,14 @@
  static __thread char s_timestamp[TIMESTAMP_CACHE_SIZE];
  static __thread time_t s_last_timestamp = 0;
  
+ /* 初始化保护 */
+static pthread_mutex_t s_init_mutex = PTHREAD_MUTEX_INITIALIZER;
+static volatile bool s_need_init = true;
+
+/* 用于传递配置的临时副本 */
+static emb_logger_config_t s_init_config;
+static bool s_has_config = false;
+ 
  /* 全局日志状态 - 使用紧凑布局和原子操作 */
  typedef struct {
      atomic_int level;           /* 使用原子操作，避免锁 */
@@ -107,42 +115,55 @@
                                      emb_log_level_t level, const char *tag,
                                      const char *file, const char *func, int line);
 static void _rotate_if_needed(void);
+static void _do_rotate(void);
+ static void _logger_do_init(void);
  /* 初始化日志系统 */
  int emb_logger_init(const emb_logger_config_t *config) 
  {
-     if (logger_state.initialized) {
-         return 0;
-     }
-     
-     /* 快速初始化互斥锁 */
-     if (pthread_mutex_init(&logger_state.mutex, NULL) != 0) {
-         return -1;
-     }
-     
      if (config) {
-         /* 批量复制配置，减少内存访问次数 */
-         atomic_store(&logger_state.level, config->level);
-         logger_state.target = config->target;
-         logger_state.max_file_size = config->max_file_size;
-         logger_state.max_rotate_files = config->max_rotate_files;
-         logger_state.enable_color = config->enable_color ? 1 : 0;
-         logger_state.show_timestamp = config->show_timestamp ? 1 : 0;
-         logger_state.show_level = config->show_level ? 1 : 0;
-         logger_state.show_tag = 1;  /* 总是显示标签 */
-         logger_state.show_fileline = config->show_file_line ? 1 : 0;
-         logger_state.thread_safe = config->thread_safe ? 1 : 0;
-         
-         /* 处理文件名 */
-         if (config->filename) {
-             strncpy(logger_state.filename, config->filename, sizeof(logger_state.filename) - 1);
-             logger_state.filename[sizeof(logger_state.filename) - 1] = '\0';
-         }
+         /* 保存配置副本供 _logger_do_init 使用 */
+         memcpy(&s_init_config, config, sizeof(emb_logger_config_t));
+         s_has_config = true;
      }
      
-     /* 延迟打开文件：只有在需要时才打开 */
-     logger_state.initialized = true;
+     /* 双检查模式：s_need_init 避免大多数加锁，s_init_mutex 保证初始化原子性 */
+     if (s_need_init) {
+         pthread_mutex_lock(&s_init_mutex);
+         if (s_need_init) {
+             if (!logger_state.initialized) {
+                 /* 首次初始化 mutex */
+                 pthread_mutex_init(&logger_state.mutex, NULL);
+             }
+             _logger_do_init();
+             s_need_init = false;
+         }
+         pthread_mutex_unlock(&s_init_mutex);
+     }
      
      return 0;
+ }
+
+ static void _logger_do_init(void) {
+    
+    if (s_has_config) {
+        atomic_store(&logger_state.level, s_init_config.level);
+        logger_state.target = s_init_config.target;
+        logger_state.max_file_size = s_init_config.max_file_size;
+        logger_state.max_rotate_files = s_init_config.max_rotate_files;
+        logger_state.enable_color = s_init_config.enable_color ? 1 : 0;
+        logger_state.show_timestamp = s_init_config.show_timestamp ? 1 : 0;
+        logger_state.show_level = s_init_config.show_level ? 1 : 0;
+        logger_state.show_tag = 1;
+        logger_state.show_fileline = s_init_config.show_file_line ? 1 : 0;
+        logger_state.thread_safe = s_init_config.thread_safe ? 1 : 0;
+        
+        if (s_init_config.filename) {
+            strncpy(logger_state.filename, s_init_config.filename, sizeof(logger_state.filename) - 1);
+            logger_state.filename[sizeof(logger_state.filename) - 1] = '\0';
+        }
+    }
+    
+    logger_state.initialized = true;
  }
  /* 销毁日志系统 */
  void emb_logger_destroy(void)
@@ -160,8 +181,10 @@ static void _rotate_if_needed(void);
          logger_state.log_file = NULL;
      }
      
-     pthread_mutex_destroy(&logger_state.mutex);
      logger_state.initialized = false;
+     s_need_init = true;  /* 允许重新初始化 */
+     
+     pthread_mutex_unlock(&logger_state.mutex);
  }
  
  int emb_logger_get_init_status(void)
@@ -226,13 +249,7 @@ static void _rotate_if_needed(void);
         }
     }
     
-    /* 3. 检查是否需要文件轮转 */
-    if (logger_state.target == LOG_TARGET_FILE && 
-        logger_state.current_file_size > logger_state.max_file_size) {
-        _rotate_if_needed();
-    }
-    
-    /* 4. 写入目标（最小化锁持有时间） */
+    /* 3. 写入目标（最小化锁持有时间） */
     FILE *output = NULL;
     
     /* 确定输出目标 */
@@ -264,6 +281,10 @@ static void _rotate_if_needed(void);
         /* 只有文件输出需要加锁 */
         if (logger_state.target == LOG_TARGET_FILE && logger_state.thread_safe) {
             pthread_mutex_lock(&logger_state.mutex);
+            /* 在锁内检查并执行轮转，避免竞态 */
+            if (logger_state.current_file_size > logger_state.max_file_size) {
+                _do_rotate();
+            }
             fputs(log_buffer, output);
             fflush(output);
             logger_state.current_file_size += (ptr - log_buffer);
@@ -418,9 +439,55 @@ static void _rotate_if_needed(void);
 
  void emb_logger_set_max_file_size(size_t size)
  {
+     pthread_mutex_lock(&logger_state.mutex);
      logger_state.max_file_size = size;
+     pthread_mutex_unlock(&logger_state.mutex);
      
      LOG_INFO("LOGGER", "Max log file size set to %zu bytes", size);
+ }
+ 
+ /* 内部轮转函数：调用者必须已持有 logger_state.mutex */
+ static void _do_rotate(void)
+ {
+     if (!logger_state.filename[0] || !logger_state.log_file) {
+         return;
+     }
+     
+     fseek(logger_state.log_file, 0, SEEK_END);
+     long size = ftell(logger_state.log_file);
+     
+     if (size > (long)logger_state.max_file_size) {
+         fclose(logger_state.log_file);
+         
+         char old_name[MAX_PATH_LEN];
+         char new_name[MAX_PATH_LEN];
+         
+         snprintf(old_name, sizeof(old_name), "%s.%d", 
+                  logger_state.filename, logger_state.max_rotate_files);
+         remove(old_name);
+         
+         for (int i = logger_state.max_rotate_files - 1; i > 0; i--) {
+             snprintf(old_name, sizeof(old_name), "%s.%d", 
+                      logger_state.filename, i);
+             snprintf(new_name, sizeof(new_name), "%s.%d", 
+                      logger_state.filename, i + 1);
+             rename(old_name, new_name);
+         }
+         
+        if (logger_state.max_rotate_files > 0) {
+            snprintf(new_name, sizeof(new_name), "%s.1", logger_state.filename);
+            rename(logger_state.filename, new_name);
+        } else {
+            snprintf(new_name, sizeof(new_name), "%s.bak", logger_state.filename);
+            rename(logger_state.filename, new_name);
+        }
+
+         logger_state.log_file = fopen(logger_state.filename, "a");
+         if (logger_state.log_file) {
+             setvbuf(logger_state.log_file, NULL, _IOLBF, 0);
+             logger_state.current_file_size = 0;
+         }
+     }
  }
  
  static void _rotate_if_needed(void)
@@ -430,50 +497,7 @@ static void _rotate_if_needed(void);
      }
      
      pthread_mutex_lock(&logger_state.mutex);
-     
-     /* 快速检查文件大小 */
-     fseek(logger_state.log_file, 0, SEEK_END);
-     long size = ftell(logger_state.log_file);
-     
-     if (size > (long)logger_state.max_file_size) {
-         fclose(logger_state.log_file);
-         
-         /* 快速轮转：只保留最新的几个文件 */
-         char old_name[MAX_PATH_LEN];
-         char new_name[MAX_PATH_LEN];
-         
-         /* 删除最旧的文件 */
-         snprintf(old_name, sizeof(old_name), "%s.%d", 
-                  logger_state.filename, logger_state.max_rotate_files);
-         remove(old_name);
-         
-         /* 移动其他文件 */
-         for (int i = logger_state.max_rotate_files - 1; i > 0; i--) {
-             snprintf(old_name, sizeof(old_name), "%s.%d", 
-                      logger_state.filename, i);
-             snprintf(new_name, sizeof(new_name), "%s.%d", 
-                      logger_state.filename, i + 1);
-             rename(old_name, new_name);
-         }
-         
-         /* 移动当前文件 */
-        if (logger_state.max_rotate_files > 0) {
-            snprintf(new_name, sizeof(new_name), "%s.1", logger_state.filename);
-            rename(logger_state.filename, new_name);
-        } else {
-            /* 如果不保留历史，直接备份 */
-            snprintf(new_name, sizeof(new_name), "%s.bak", logger_state.filename);
-            rename(logger_state.filename, new_name);
-        }
-
-         /* 重新打开文件 */
-         logger_state.log_file = fopen(logger_state.filename, "a");
-         if (logger_state.log_file) {
-             setvbuf(logger_state.log_file, NULL, _IOLBF, 0);
-             logger_state.current_file_size = 0;
-         }
-     }
-     
+     _do_rotate();
      pthread_mutex_unlock(&logger_state.mutex);
  }
          
