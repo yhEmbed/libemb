@@ -20,6 +20,7 @@ set(EMB_EXAMPLES
     gpio_example
     queue_example
     iic_example
+    fifo_example
 )
 
 set(EMB_EXAMPLE_SOURCES
@@ -29,6 +30,7 @@ set(EMB_EXAMPLE_SOURCES
     gpio_example:hal/gpio_example.c
     queue_example:utils/queue_example.c
     iic_example:hal/iic_example.c
+    fifo_example:hal/fifo_example.c
 )
 foreach(example_entry ${EMB_EXAMPLE_SOURCES})
     string(REPLACE ":" ";" entry_parts ${example_entry})
