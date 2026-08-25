@@ -1,11 +1,15 @@
 # libemb API 文档
 
-**版本**: 1.0.1
+**版本**: 1.0.3
 
 > 本文档由C头文件自动生成
 
 ## 目录
 
+- [utils/fifo](#utils/fifo)
+  - [枚举类型](#utils/fifo-枚举类型)
+  - [结构体](#utils/fifo-结构体)
+  - [函数](#utils/fifo-函数)
 - [utils/logger](#utils/logger)
   - [枚举类型](#utils/logger-枚举类型)
   - [结构体](#utils/logger-结构体)
@@ -33,6 +37,414 @@
   - [枚举类型](#hal/iic-枚举类型)
   - [结构体](#hal/iic-结构体)
   - [函数](#hal/iic-函数)
+
+## utils/fifo
+
+**文件**: `./inc/utils/fifo.h`
+
+---
+
+### utils/fifo 文件信息
+
+| 类型     | 内容                                                         |
+| -------- | ------------------------------------------------------------ |
+| 文件名   | fifo.h                                          |
+| 简介     | 命名管道（FIFO）工具头文件                                         |
+| 作者     | yh.jia <cdend99@uni-trend.com.cn>                                        |
+| 版权     | (C) 2026 Uni-trend Technology (China) Co., Ltd.                                     |
+| 修订日志 | 2026-08-10：初始版本，实现命名管道（FIFO）的创建、读写和操作功能 |
+
+### utils/fifo 枚举类型
+
+#### emb_fifo_open_mode_t
+
+**说明：**
+命名管道打开模式
+
+**成员：**
+
+| 枚举值 | 数值 | 说明 |
+|--------|------|------|
+| EMB_FIFO_MODE_READ | 0 | 只读模式 |
+| EMB_FIFO_MODE_WRITE | 1 | 只写模式 |
+| EMB_FIFO_MODE_READ_WRITE | 2 | 读写模式 |
+
+### utils/fifo 结构体
+
+#### emb_fifo_config_t
+
+**说明：**
+命名管道配置结构体
+
+**成员：**
+
+| 成员 | 类型 | 说明 |
+|------|------|------|
+| permissions | mode_t | 创建时的权限（默认0666） |
+| blocking | bool | 是否阻塞模式（默认true） |
+
+### utils/fifo 函数
+
+#### emb_fifo_create
+
+**说明**：
+创建命名管道
+
+**函数原型**:
+
+```c
+int emb_fifo_create(const char * path, mode_t permissions);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| path | const char * | 管道路径（如"/tmp/emb_fifo"） |
+| permissions | mode_t | 权限（如0666） |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| int | 成功返回0，已存在返回1，失败返回-1 |
+
+#### emb_fifo_remove
+
+**说明**：
+删除命名管道
+
+**函数原型**:
+
+```c
+int emb_fifo_remove(const char * path);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| path | const char * | 管道路径 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| int | 成功返回0，失败返回-1 |
+
+#### emb_fifo_open
+
+**说明**：
+打开命名管道（不存在时自动创建）
+
+**函数原型**:
+
+```c
+emb_fifo_handle_t * emb_fifo_open( path,  mode,  config);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| path |  | 管道路径（如"/tmp/emb_fifo"） |
+| mode |  | 打开模式 |
+| config |  | 配置参数（NULL使用默认配置） |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| emb_fifo_handle_t * | 命名管道句柄，失败返回NULL |
+
+#### emb_fifo_close
+
+**说明**：
+关闭命名管道
+
+**函数原型**:
+
+```c
+void emb_fifo_close(emb_fifo_handle_t * handle);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| void | none |
+
+#### emb_fifo_write
+
+**说明**：
+写入数据到命名管道
+
+**函数原型**:
+
+```c
+int emb_fifo_write(emb_fifo_handle_t * handle, const uint8_t * data, size_t size);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+| data | const uint8_t * | 数据缓冲区 |
+| size | size_t | 数据大小 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| int | 成功写入的字节数，失败返回-1 |
+
+#### emb_fifo_write_string
+
+**说明**：
+写入字符串到命名管道
+
+**函数原型**:
+
+```c
+int emb_fifo_write_string(emb_fifo_handle_t * handle, const char * str);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+| str | const char * | 字符串 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| int | 成功写入的字节数，失败返回-1 |
+
+#### emb_fifo_read
+
+**说明**：
+从命名管道读取数据（阻塞模式），循环读取分段数据超时时间10ms
+
+**函数原型**:
+
+```c
+int emb_fifo_read(emb_fifo_handle_t * handle, uint8_t * buffer, size_t size, int timeout_ms);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+| buffer | uint8_t * | 数据缓冲区 |
+| size | size_t | 缓冲区大小 |
+| timeout_ms | int | 超时时间（毫秒，>0表示超时等待，=0表示无限等待，=-1表示立即返回） |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| int | 成功读取的字节数，0表示无数据，失败返回-1 |
+
+#### emb_fifo_read_nonblock
+
+**说明**：
+非阻塞读取命名管道数据
+
+**函数原型**:
+
+```c
+int emb_fifo_read_nonblock(emb_fifo_handle_t * handle, uint8_t * buffer, size_t size);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+| buffer | uint8_t * | 数据缓冲区 |
+| size | size_t | 缓冲区大小 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| int | 成功读取的字节数，0表示无数据，-1表示错误 |
+
+#### emb_fifo_read_line
+
+**说明**：
+从命名管道读取一行数据（直到遇到换行符或缓冲区满）
+
+**函数原型**:
+
+```c
+int emb_fifo_read_line(emb_fifo_handle_t * handle, char * buffer, size_t size, int timeout_ms);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+| buffer | char * | 数据缓冲区 |
+| size | size_t | 缓冲区大小 |
+| timeout_ms | int | 超时时间（毫秒） |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| int | 成功读取的字节数，0表示无数据，失败返回-1 |
+
+#### emb_fifo_flush
+
+**说明**：
+清空命名管道中的数据
+
+**函数原型**:
+
+```c
+int emb_fifo_flush(emb_fifo_handle_t * handle);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| int | 成功返回0，失败返回-1 |
+
+#### emb_fifo_is_open
+
+**说明**：
+检查命名管道是否打开
+
+**函数原型**:
+
+```c
+bool emb_fifo_is_open(emb_fifo_handle_t * handle);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| bool | 打开返回true，否则返回false |
+
+#### emb_fifo_get_fd
+
+**说明**：
+获取文件描述符（用于select/poll等多路复用）
+
+**函数原型**:
+
+```c
+int emb_fifo_get_fd(emb_fifo_handle_t * handle);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| int | 文件描述符，无效返回-1 |
+
+#### emb_fifo_get_last_error
+
+**说明**：
+获取最后错误码
+
+**函数原型**:
+
+```c
+int emb_fifo_get_last_error(emb_fifo_handle_t * handle);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| int | 错误码 |
+
+#### emb_fifo_strerror
+
+**说明**：
+获取错误信息
+
+**函数原型**:
+
+```c
+const char * emb_fifo_strerror(int err_code);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| err_code | int | 错误码 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| const char * | 错误描述字符串 |
+
+#### emb_fifo_clear_error
+
+**说明**：
+清空错误状态
+
+**函数原型**:
+
+```c
+void emb_fifo_clear_error(emb_fifo_handle_t * handle);
+```
+
+**参数**:
+
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| handle | emb_fifo_handle_t * | 命名管道句柄 |
+
+**返回值**:
+
+| 类型 | 说明 |
+|------|------|
+| void | none |
+
+---
 
 ## utils/logger
 
